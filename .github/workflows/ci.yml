@@ -6,9 +6,22 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    - cron: '0 6 * * 1' # weekly, catches breaking dependency releases
+  workflow_dispatch:
+  # The weekly run lives in upstream.yml and calls this workflow with the
+  # newest SDKs, so a release that breaks the package mails a warning instead
+  # of turning the README's build badge red.
+  workflow_call:
+    inputs:
+      channels:
+        description: >-
+          The SDK channels to build on, as a JSON list such as
+          '["stable", "beta"]'. Left empty, the build runs on the pinned SDK.
+        type: string
+        default: ''
 
+# A push builds on a pinned SDK (Dart 3.14.5, plus the 3.5.0 floor), so the
+# badge only moves when a commit does. Raise the pin in every job once
+# upstream.yml is green on a newer release.
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -16,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ !inputs.channels && '3.14.5' || 'stable' }}
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
@@ -27,7 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sdk: ['3.5.0', stable, beta]
+        sdk: ${{ fromJSON(inputs.channels || '["3.5.0", "3.14.5"]') }}
+    # The beta leg is an early warning, not a gate.
+    continue-on-error: ${{ matrix.sdk == 'beta' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
@@ -42,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ !inputs.channels && '3.14.5' || 'stable' }}
       - run: dart pub get
       - name: Chrome (dart2js)
         run: dart test -p chrome
