@@ -6,6 +6,10 @@ name: upstream
 # its own so that a red run here says the world moved, without turning the
 # README's build badge red on pub.dev.
 
+# ci.yml asks for read access to everything; a called workflow cannot be
+# granted more than its caller holds.
+permissions: read-all
+
 on:
   schedule:
     - cron: '0 6 * * 1'
